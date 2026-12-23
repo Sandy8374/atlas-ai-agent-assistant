@@ -1,0 +1,36 @@
+# Normalize text files and use LF line endings
+* text=auto eol=lf
+
+# Python source files
+*.py text eol=lf
+
+# Configuration files
+*.toml text eol=lf
+*.yaml text eol=lf
+*.yml text eol=lf
+*.json text eol=lf
+*.ini text eol=lf
+*.lock text eol=lf
+
+# Documentation
+*.md text eol=lf
+
+# Environment template
+.env.example text eol=lf
+
+# Docker and Linux scripts
+Dockerfile text eol=lf
+*.sh text eol=lf
+
+# Windows batch scripts
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Binary files
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.pdf binary
+*.docx binary
+*.zip binary
