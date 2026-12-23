@@ -98,4 +98,3 @@ sprint planning, and acceptance criteria.
 ATLAS is an independent portfolio project designed
 to demonstrate enterprise software engineering
 and Agentic AI development practices.
-
