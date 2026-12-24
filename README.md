@@ -36,8 +36,20 @@ Implemented foundation:
 - Locked dependency management using uv
 - Environment configuration template
 - Development tooling configuration
+- Validated application settings using Pydantic Settings
+- Cached configuration management
+- FastAPI application factory
+- Application lifespan management
+- Environment-controlled API documentation
+- Dependency-independent liveness endpoint
+- Automated unit and integration testing
 
-Application features are not yet implemented.
+The initial backend foundation is operational.
+
+Database integration, authentication, document processing,
+RAG, and Agentic AI workflows will be implemented in
+subsequent engineering tickets.
+
 
 ## Local Development Prerequisites
 
@@ -135,16 +147,41 @@ engineering ticket and reviewed through a pull request.
 
 Do not manually edit `uv.lock`.
 
+### Application Dependencies
+
+| Dependency | Purpose |
+| --- | --- |
+| FastAPI | Backend API framework |
+| Pydantic Settings | Environment configuration and validation |
+| Uvicorn | ASGI application server |
+
+### Testing Dependency Compatibility
+
+During SCRUM-30, HTTPX was replaced with HTTPX2 as a
+development dependency.
+
+The installed Starlette version deprecated HTTPX usage
+with TestClient and recommended HTTPX2.
+
+The migration was verified using package metadata,
+dependency inspection, HTTP smoke tests, regression tests,
+and warning-as-error execution.
+
+HTTPX2 is used for development testing only.
+
+Exact resolved versions are recorded in `uv.lock`.
+
 ## Environment Configuration
 
-The `.env.example` file documents supported initial
-application configuration variables.
+ATLAS uses Pydantic Settings to load and validate
+application configuration.
 
-When application configuration is implemented in F03,
-create a local environment file:
+Create a local environment file if one does not exist:
 
 ```powershell
-Copy-Item .env.example .env
+if (-not (Test-Path .env)) {
+    Copy-Item .env.example .env
+}
 ```
 
 Do not overwrite an existing `.env` file.
@@ -154,26 +191,63 @@ Do not overwrite an existing `.env` file.
 | APP_NAME | ATLAS AI Agent Assistant | Application name |
 | APP_ENV | local | Execution environment |
 | APP_VERSION | 0.1.0 | Application version |
-| DEBUG | false | Debug mode |
-| LOG_LEVEL | INFO | Logging level |
+| DEBUG | false | FastAPI debug mode |
+| LOG_LEVEL | INFO | Configured logging level |
+| API_PREFIX | /api/v1 | Reserved prefix for feature APIs |
+
+Supported application environments:
+
+- local
+- development
+- testing
+- staging
+- production
+
+Supported logging levels:
+
+- DEBUG
+- INFO
+- WARNING
+- ERROR
+- CRITICAL
+
+Configuration precedence for the current implementation:
+
+1. Explicit Settings constructor arguments
+2. Operating system environment variables
+3. Local `.env` file
+4. Application defaults
+
+Configuration is validated during application initialization.
+
+Invalid configuration prevents successful application
+initialization.
+
+Settings are cached using `get_settings()`.
 
 The `.env.example` template is committed to Git.
-
 The actual `.env` file is excluded from Git.
 
-Environment loading and validation will be implemented
-in F03 using Pydantic Settings.
+Database, messaging, caching, and AI provider credentials
+are not required by the current application foundation.
+
+Structured logging and feature API routing will be
+implemented in subsequent engineering tickets.
+
+
 
 ## Development Tools
 
-The following development tools were installed and
-verified during SCRUM-29 (F02).
+The following development tools have been installed
+and verified during the backend foundation implementation.
 
 | Tool | Verified Version | Purpose |
 | --- | --- | --- |
 | Ruff | 0.17.8 | Linting and formatting |
 | mypy | 1.20.2 | Static type checking |
 | pytest | 9.2.0 | Automated testing |
+| HTTPX2 | 2.18.2 | FastAPI TestClient support |
+
 
 Exact resolved dependency versions are maintained
 in `uv.lock`.
@@ -209,42 +283,133 @@ uv run --locked ruff format .
 Run static type checking:
 
 ```powershell
-uv run --locked mypy app
+uv run --locked mypy app tests
 ```
 
 Ruff and mypy configurations are maintained
 in `pyproject.toml`.
 
-Application-level quality checks require application
-source files, which will be introduced in F03.
+
 
 ## Automated Testing
 
-ATLAS uses pytest for automated testing.
+ATLAS uses pytest for automated testing and FastAPI
+TestClient for application integration testing.
 
-Run the test suite:
-
-```powershell
-uv run --locked pytest -q
-```
-
-Planned initial test organization:
+Test organization:
 
 - `tests/unit/` - Isolated component tests
 - `tests/integration/` - Application integration tests
 
-Application tests will be introduced in F03.
+Run the complete test suite:
 
-A successful tool installation does not mean that
-application tests have passed.
+```powershell
+uv run --locked pytest
+```
+
+Run unit tests:
+
+```powershell
+uv run --locked pytest tests/unit -v
+```
+
+Run integration tests:
+
+```powershell
+uv run --locked pytest tests/integration -v
+```
+
+Run tests with warnings treated as errors:
+
+```powershell
+uv run --locked pytest -W error
+```
+
+### SCRUM-30 Verification Results
+
+| Test category | Passed |
+| --- | --- |
+| Configuration unit tests | 19 |
+| Application integration tests | 17 |
+| Total | 36 |
+
+The test suite verifies configuration loading, validation,
+configuration precedence, caching, application creation,
+HTTP responses, documentation availability, and application
+imports without optional AI credentials.
+
+Integration tests do not require a running Uvicorn server,
+database, or external AI service.
+
+These results represent the verified SCRUM-30 baseline.
+They do not represent a measured source-code coverage percentage.
+
 
 ## Running the Application
 
-The FastAPI application and application startup
-instructions will be introduced in F03.
+Install dependencies from the committed lock file:
+
+```powershell
+uv sync --locked --python 3.12
+```
+
+Start the local development server:
+
+```powershell
+uv run --locked uvicorn app.main:app --reload
+```
+
+The application is available at:
+
+http://127.0.0.1:8000
+
+### Health Endpoint
+
+| Method | Endpoint | Description |
+| --- | --- | --- |
+| GET | /health/live | Application liveness |
+
+Verify the endpoint from another PowerShell terminal:
+
+```powershell
+Invoke-RestMethod -Uri http://127.0.0.1:8000/health/live
+```
+
+Expected HTTP status: 200 OK.
+
+Expected JSON response:
+
+```json
+{
+    "status": "ok"
+}
+```
+
+The liveness endpoint does not depend on external services.
+It does not verify database or AI provider readiness.
+
+### API Documentation
+
+| Documentation | URL |
+| --- | --- |
+| Swagger UI | http://127.0.0.1:8000/docs |
+| ReDoc | http://127.0.0.1:8000/redoc |
+| OpenAPI schema | http://127.0.0.1:8000/openapi.json |
+
+API documentation is enabled in local, development,
+and testing environments.
+
+API documentation is disabled in staging and production.
+
+The root endpoint is not implemented and returns HTTP 404.
+
+Stop the development server using Ctrl+C.
+
+The reload option is intended for local development only.
 
 Database initialization and container orchestration
 will be implemented in subsequent engineering tickets.
+
 
 ## Repository Structure
 
@@ -252,22 +417,35 @@ Current repository structure:
 
 ```text
 atlas-ai-agent-assistant/
-├── docs/
-│   └── development/
-│       └── windows-setup.md
-├── .env.example
-├── .gitattributes
-├── .gitignore
-├── pyproject.toml
-├── README.md
-└── uv.lock
+|-- app/
+|   |-- __init__.py
+|   |-- core/
+|   |   |-- __init__.py
+|   |   `-- config.py
+|   `-- main.py
+|-- docs/
+|   `-- development/
+|       `-- windows-setup.md
+|-- tests/
+|   |-- unit/
+|   |   `-- test_config.py
+|   `-- integration/
+|       `-- test_app.py
+|-- .env.example
+|-- .gitattributes
+|-- .gitignore
+|-- pyproject.toml
+|-- README.md
+`-- uv.lock
 ```
 
-Local generated directories such as `.venv/` and
-tool caches are excluded from version control.
+Local generated directories such as `.venv/`,
+`__pycache__/`, and tool caches are excluded from
+version control.
 
 Application modules will be created incrementally
 according to the engineering backlog.
+
 
 ## Development Workflow
 
