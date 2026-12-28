@@ -2,6 +2,7 @@
 
 import asyncio
 import os
+from pathlib import Path
 from unittest.mock import AsyncMock
 from uuid import uuid4
 
@@ -21,10 +22,24 @@ requires_postgresql = pytest.mark.skipif(
 
 
 @pytest.fixture
-def isolated_settings() -> Settings:
+def isolate_environment(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    """Prevent local configuration from affecting isolated health tests."""
+    for key in tuple(os.environ):
+        if key.lower() in Settings.model_fields:
+            monkeypatch.delenv(key, raising=False)
+
+    monkeypatch.chdir(tmp_path)
+
+
+@pytest.fixture
+def isolated_settings(
+    isolate_environment: None,
+) -> Settings:
     """Provide synthetic configuration for isolated health tests."""
     return Settings(
-        _env_file=None,
         app_env="testing",
         debug=False,
         database_url=SecretStr(
@@ -122,10 +137,11 @@ def test_readiness_when_database_is_unavailable(
         readiness_mock.assert_awaited_once()
 
 
-def test_health_when_database_configuration_is_missing() -> None:
+def test_health_when_database_configuration_is_missing(
+    isolate_environment: None,
+) -> None:
     """Verify missing database configuration does not break liveness."""
     settings = Settings(
-        _env_file=None,
         app_env="testing",
         debug=False,
         database_url=None,

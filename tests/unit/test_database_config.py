@@ -1,6 +1,7 @@
 """Unit tests for ATLAS database configuration."""
 
 import os
+from pathlib import Path
 
 import pytest
 from pydantic import SecretStr, ValidationError
@@ -11,16 +12,19 @@ from app.core.config import Settings
 @pytest.fixture(autouse=True)
 def isolate_environment(
     monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
 ) -> None:
-    """Prevent local environment variables from affecting tests."""
+    """Prevent local configuration from affecting database tests."""
     for key in tuple(os.environ):
         if key.lower() in Settings.model_fields:
-            monkeypatch.delenv(key)
+            monkeypatch.delenv(key, raising=False)
+
+    monkeypatch.chdir(tmp_path)
 
 
 def test_database_defaults() -> None:
     """Verify approved database configuration defaults."""
-    settings = Settings(_env_file=None)
+    settings = Settings()
 
     assert settings.postgres_host == "127.0.0.1"
     assert settings.postgres_port == 5433
@@ -38,7 +42,6 @@ def test_database_url_preserves_special_characters() -> None:
     password = "synthetic@password:/#?%"
 
     settings = Settings(
-        _env_file=None,
         postgres_password=SecretStr(password),
     )
 
@@ -55,7 +58,6 @@ def test_database_url_preserves_special_characters() -> None:
 def test_database_url_override_takes_precedence() -> None:
     """Verify DATABASE_URL overrides individual connection settings."""
     settings = Settings(
-        _env_file=None,
         postgres_host="127.0.0.1",
         postgres_port=5433,
         database_url=SecretStr(
@@ -87,7 +89,6 @@ def test_invalid_database_url(
 ) -> None:
     """Reject malformed URLs and unsupported database drivers."""
     settings = Settings(
-        _env_file=None,
         database_url=SecretStr(database_url),
     )
 
@@ -101,7 +102,6 @@ def test_missing_database_password(
 ) -> None:
     """Reject missing or empty PostgreSQL passwords."""
     settings = Settings(
-        _env_file=None,
         postgres_password=(SecretStr(password) if password is not None else None),
     )
 
@@ -126,14 +126,14 @@ def test_missing_database_password(
     ],
 )
 def test_invalid_database_settings(
+    monkeypatch: pytest.MonkeyPatch,
     field: str,
     value: int | float,
 ) -> None:
     """Reject invalid database configuration boundaries."""
+    monkeypatch.setenv(field.upper(), str(value))
+
     with pytest.raises(ValidationError) as error:
-        Settings(
-            _env_file=None,
-            **{field: value},
-        )
+        Settings()
 
     assert error.value.errors()[0]["loc"] == (field,)
